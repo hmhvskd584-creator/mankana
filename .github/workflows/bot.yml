@@ -3,25 +3,31 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Прислать тестовое сообщение (1 = да)"
+        required: false
+        default: ""
 permissions:
   contents: write
-concurrency:
-  group: myauto-bot
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
-      - run: python3 myauto_bot.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run bot
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      - name: Save seen listings
-        if: always()
+          TEST_ALERT: ${{ github.event.inputs.test_alert }}
+          DEBUG: "1"
+        run: python3 myauto_bot.py
+      - name: Save state
         run: |
-          [ -f seen.json ] || exit 0
-          git config user.name "myauto-bot"
+          git config user.name "bot"
           git config user.email "bot@users.noreply.github.com"
-          git add seen.json
-          git diff --cached --quiet || { git commit -m "update seen" && git push; }
+          git add seen.json chats.json
+          git diff --cached --quiet || (git commit -m "update seen" && git push)
